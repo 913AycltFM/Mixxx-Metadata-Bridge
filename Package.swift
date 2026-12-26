@@ -7,8 +7,16 @@ let package = Package(
     products: [
         .executable(name: "MixxxMetadataBridge", targets: ["MixxxMetadataBridge"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.1")
+    ],
     targets: [
-        .executableTarget(name: "MixxxMetadataBridge"),
+        .executableTarget(
+            name: "MixxxMetadataBridge",
+            dependencies: [
+                .product(name: "Sparkle", package: "Sparkle")
+            ]
+        ),
         .testTarget(
             name: "MixxxMetadataBridgeTests",
             dependencies: ["MixxxMetadataBridge"]
