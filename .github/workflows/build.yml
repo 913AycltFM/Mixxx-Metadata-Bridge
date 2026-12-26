@@ -3,6 +3,8 @@ name: macOS build
 on:
   push:
     branches: [main]
+    tags:
+      - 'v*'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -13,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -39,6 +41,8 @@ jobs:
         run: swift test -v
 
       - name: Package macOS application
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '0.1.0' }}
         run: bash scripts/package-macos-app.sh
 
       - name: Verify app bundle structure
@@ -66,3 +70,22 @@ jobs:
           path: build/Mixxx Metadata Bridge.app
           if-no-files-found: error
           retention-days: 14
+
+      - name: Download release installer
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/download-artifact@v4
+        with:
+          name: Mixxx-Metadata-Bridge-dmg
+          path: release-assets
+
+      - name: Publish GitHub pre-release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Mixxx Metadata Bridge ${{ github.ref_name }}
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          prerelease: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: release-assets/Mixxx-Metadata-Bridge.dmg
