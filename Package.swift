@@ -8,6 +8,10 @@ let package = Package(
         .executable(name: "MixxxMetadataBridge", targets: ["MixxxMetadataBridge"])
     ],
     targets: [
-        .executableTarget(name: "MixxxMetadataBridge")
+        .executableTarget(name: "MixxxMetadataBridge"),
+        .testTarget(
+            name: "MixxxMetadataBridgeTests",
+            dependencies: ["MixxxMetadataBridge"]
+        )
     ]
 )
