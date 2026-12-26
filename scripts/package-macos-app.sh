@@ -46,6 +46,10 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <true/>
     <key>SUFeedURL</key>
     <string>$FEED_URL</string>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUScheduledCheckInterval</key>
+    <integer>86400</integer>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>
