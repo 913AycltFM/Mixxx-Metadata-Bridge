@@ -7,27 +7,51 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# Do not cancel a valid macOS build just because another commit is pushed.
+concurrency:
+  group: mixxx-metadata-bridge-macos-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
 jobs:
   build:
-    runs-on: macos-14
-    timeout-minutes: 15
+    runs-on: macos-15
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Show Swift version
-        run: swift --version
-      - name: Build and test package
+
+      - name: Show build environment
         run: |
-          swift build -v
-          swift test
-      - name: Package macOS app
+          sw_vers
+          swift --version
+          xcodebuild -version
+
+      - name: Resolve Swift package dependencies
+        run: swift package resolve
+
+      - name: Build debug configuration
+        run: swift build -v
+
+      - name: Run tests
+        run: swift test -v
+
+      - name: Package macOS application
         run: bash scripts/package-macos-app.sh
-      - name: Upload app bundle
+
+      - name: Verify app bundle structure
+        run: |
+          test -x "build/Mixxx Metadata Bridge.app/Contents/MacOS/MixxxMetadataBridge"
+          test -d "build/Mixxx Metadata Bridge.app/Contents/Frameworks/Sparkle.framework"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "build/Mixxx Metadata Bridge.app/Contents/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :SUFeedURL" "build/Mixxx Metadata Bridge.app/Contents/Info.plist"
+
+      - name: Upload macOS app artifact
         uses: actions/upload-artifact@v4
         with:
           name: Mixxx-Metadata-Bridge-macOS
           path: build/Mixxx Metadata Bridge.app
           if-no-files-found: error
+          retention-days: 14
