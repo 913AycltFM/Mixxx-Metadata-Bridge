@@ -1,22 +1,36 @@
 import AppKit
+import Sparkle
 import SwiftUI
 
 @main
 struct MixxxMetadataBridgeApp: App {
     @StateObject private var model = BridgeModel()
+    private let updaterController = SPUStandardUpdaterController(
+        startingUpdater: true,
+        updaterDelegate: nil,
+        userDriverDelegate: nil
+    )
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(updater: updaterController.updater)
                 .environmentObject(model)
-                .frame(minWidth: 520, minHeight: 420)
+                .frame(minWidth: 520, minHeight: 460)
         }
         .windowResizability(.contentSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    updaterController.checkForUpdates(nil)
+                }
+            }
+        }
     }
 }
 
 struct ContentView: View {
     @EnvironmentObject private var model: BridgeModel
+    let updater: SPUUpdater
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -92,6 +106,21 @@ struct ContentView: View {
                     Text("No Spotify track is currently available.")
                         .foregroundStyle(.secondary)
                 }
+            }
+
+            Divider()
+
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Software Updates").font(.headline)
+                    Text("Check for the latest version without manually reinstalling.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button("Check for Updates") {
+                    updater.checkForUpdates()
+                }
+                .disabled(!updater.canCheckForUpdates)
             }
 
             Spacer()
