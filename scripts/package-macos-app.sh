@@ -42,7 +42,9 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <string>$VERSION</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
-    <key>NSAppleEventsUsageDescription</key>\n    <string>Mixxx Metadata Bridge reads the currently playing track metadata from Spotify. It does not access or transmit audio.</string>\n    <key>NSHighResolutionCapable</key>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Mixxx Metadata Bridge reads the currently playing track metadata from Spotify. It does not access or transmit audio.</string>
+    <key>NSHighResolutionCapable</key>
     <true/>
     <key>SUFeedURL</key>
     <string>$FEED_URL</string>
@@ -64,6 +66,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
 </dict>
 </plist>
 PLIST
+
+plutil -lint "$APP_DIR/Contents/Info.plist"
 
 if [[ -n "${SPARKLE_PUBLIC_ED_KEY:-}" ]]; then
     /usr/libexec/PlistBuddy -c "Add :SUPublicEDKey string $SPARKLE_PUBLIC_ED_KEY" "$APP_DIR/Contents/Info.plist"
