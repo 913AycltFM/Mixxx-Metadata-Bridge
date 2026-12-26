@@ -25,7 +25,9 @@ Early development — foundation and architecture are being established. Not pro
 
 The macOS build workflow creates **`Mixxx-Metadata-Bridge.dmg`**. Open the disk image and drag **Mixxx Metadata Bridge.app** onto the **Applications** shortcut in the window. Then launch it from Applications.
 
-The DMG is uploaded as a GitHub Actions artifact after a successful build. A public, permanent download will be attached to a GitHub Release when release publishing and macOS signing/notarization are configured.
+Successful builds on `main` upload the DMG as a temporary GitHub Actions artifact. To publish a downloadable GitHub pre-release, push a version tag in the form `v*` (for example, `v0.1.0`). The workflow rebuilds the app for that version, runs tests, creates and verifies the DMG, then attaches `Mixxx-Metadata-Bridge.dmg` to the GitHub Release. Open the repository's **Releases** page to download it. Tag-triggered releases are marked as pre-releases while the project is in early development.
+
+**macOS distribution note:** The current CI package is not yet Developer ID signed or notarized. macOS may show a security warning when opening it. Signing and notarization should be completed before calling the installer production-ready.
 
 ## Automatic updates
 
@@ -35,7 +37,7 @@ The app includes the Sparkle updater and checks this HTTPS appcast:
 
 Users can select **Check for Updates** inside the app. Sparkle handles checking, downloading, verifying, and installing published updates; users do not need to manually replace the app.
 
-**Release publishing is not fully enabled yet.** Production updates must be code-signed and distributed with a Sparkle EdDSA signature. The public key must be embedded as `SUPublicEDKey`, and the matching private key must be kept securely outside the repository and used by the release process. Do not publish unsigned update archives or commit the private signing key. Apple Developer ID signing and notarization are also recommended for smooth macOS distribution.
+**GitHub installer publishing is automated for version tags, but Sparkle in-app updates are not fully enabled yet.** Production updates must be code-signed and distributed with a Sparkle EdDSA signature. The public key must be embedded as `SUPublicEDKey`, and the matching private key must be kept securely outside the repository and used by the release process. Do not publish unsigned update archives or commit the private signing key. Apple Developer ID signing and notarization are also recommended for smooth macOS distribution.
 
 ## Architecture
 
