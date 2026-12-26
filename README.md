@@ -12,7 +12,9 @@ Early development — foundation and architecture are being established. Not pro
 
 - macOS native desktop application.
 - Spotify OAuth using Authorization Code with PKCE (no client secret embedded in the app).
-- Read the signed-in user's current Spotify playback metadata.
+- Prefer automatic Spotify Desktop Detection on macOS, reading the current track through Spotify's AppleScript metadata interface.
+- Fall back to the Spotify Web API when desktop detection is unavailable and the user has connected their Spotify account.
+- Poll desktop metadata every three seconds and update downstream metadata when the track changes.
 - Local read-only JSON endpoint for compatible Mixxx-side scripts and other broadcast tools.
 - Optional metadata-only updates to Icecast and SHOUTcast DNAS 2 servers when Spotify track information changes.
 - Server passwords stored in the macOS Keychain.
@@ -37,7 +39,7 @@ Users can select **Check for Updates** inside the app. Sparkle handles checking,
 
 ## Architecture
 
-1. **Spotify source** — OAuth PKCE and the Spotify currently-playing API.
+1. **Spotify source** — Spotify Desktop Detection is preferred; OAuth PKCE and the Spotify currently-playing API provide a fallback.
 2. **Metadata model** — normalized track metadata with a stable track identity.
 3. **Local bridge** — localhost-only HTTP JSON endpoint; no public listener by default.
 4. **Mixxx integration** — a separate controller-side integration will be developed and tested against supported Mixxx versions.
