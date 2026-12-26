@@ -7,13 +7,27 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: macos-14
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Select Swift
+      - name: Show Swift version
         run: swift --version
-      - name: Build
-        run: swift build -v
+      - name: Build and test package
+        run: |
+          swift build -v
+          swift test
+      - name: Package macOS app
+        run: bash scripts/package-macos-app.sh
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Mixxx-Metadata-Bridge-macOS
+          path: build/Mixxx Metadata Bridge.app
+          if-no-files-found: error
