@@ -39,7 +39,7 @@ struct ContentView: View {
                     .font(.system(size: 28, weight: .semibold))
                 VStack(alignment: .leading) {
                     Text("Mixxx Metadata Bridge").font(.title2.bold())
-                    Text("Spotify metadata → local broadcast workflow")
+                    Text("Spotify Desktop → metadata → broadcast workflow")
                         .foregroundStyle(.secondary)
                 }
             }
@@ -47,7 +47,15 @@ struct ContentView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 8) {
-                Text("Spotify Developer Client ID").font(.headline)
+                Text("Spotify Desktop Detection").font(.headline)
+                Text("Automatically reads the track playing in the Spotify Mac app. Keep Spotify open; metadata is checked every 3 seconds.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text("Spotify Web API is available as a fallback when desktop detection is unavailable.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Text(model.sourceStatus)
+                    .font(.caption).foregroundStyle(.secondary)
+                Divider()
+                Text("Optional Spotify Web API Fallback").font(.headline)
                 TextField("Enter your Spotify Client ID", text: $model.clientID)
                     .textFieldStyle(.roundedBorder)
                 Text("Register this redirect URI in your Spotify app:")
