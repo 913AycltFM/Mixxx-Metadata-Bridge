@@ -215,7 +215,7 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
     }
 
     private func ensureValidToken() async -> Bool {
-        if let accessToken, Date() < tokenExpiry.addingTimeInterval(-60) { return true }
+        if accessToken != nil, Date() < tokenExpiry.addingTimeInterval(-60) { return true }
         guard let refreshToken,
               let url = URL(string: "https://accounts.spotify.com/api/token") else { return false }
         var request = URLRequest(url: url)
@@ -293,12 +293,14 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
                 server.update(track: nil)
                 return
             }
+            let artworkURLString = item.album.images?.first?.url
+            let spotifyURLString = item.external_urls?["spotify"]
             let next = SpotifyTrack(
                 title: item.name,
                 artist: item.artists.map(\.name).joined(separator: ", "),
                 album: item.album.name,
-                spotifyURL: item.external_urls?["spotify"].flatMap(URL.init(string:)),
-                artworkURL: item.album.images?.first?.url.flatMap(URL.init(string:))
+                spotifyURL: spotifyURLString.flatMap { URL(string: $0) },
+                artworkURL: artworkURLString.flatMap { URL(string: $0) }
             )
             track = next
             server.update(track: next)
