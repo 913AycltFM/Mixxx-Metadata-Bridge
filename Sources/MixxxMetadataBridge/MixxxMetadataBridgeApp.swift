@@ -60,6 +60,24 @@ struct ContentView: View {
 
             Divider()
 
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Local Metadata Feed").font(.headline)
+                HStack {
+                    Text("http://127.0.0.1:8765/now-playing")
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                    Spacer()
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString("http://127.0.0.1:8765/now-playing", forType: .string)
+                    }
+                }
+                Text("Health check: http://127.0.0.1:8765/health")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Divider()
+
             VStack(alignment: .leading, spacing: 8) {
                 Text("Now Playing").font(.headline)
                 if let track = model.track {
