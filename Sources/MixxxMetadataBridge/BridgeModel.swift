@@ -94,14 +94,14 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
                 try await StreamingMetadataClient.test(settings: settings, password: password)
                 streamingStatus = "Server connection and authentication test succeeded"
             } catch {
-                streamingStatus = "Server test failed: \\(error.localizedDescription)"
+                streamingStatus = "Server test failed: \(error.localizedDescription)"
             }
         }
     }
 
     private func pushMetadataIfNeeded(_ track: SpotifyTrack) {
         guard streamingEnabled else { return }
-        let identity = "\\(track.artist)|\\(track.title)"
+        let identity = "\(track.artist)|\(track.title)"
         guard identity != lastPushedMetadata else { return }
         saveStreamingSettings()
         let settings = streamingSettings
@@ -110,9 +110,9 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
         Task {
             do {
                 try await StreamingMetadataClient.update(settings: settings, password: password, track: track)
-                streamingStatus = "Metadata sent to \\(settings.type.rawValue)"
+                streamingStatus = "Metadata sent to \(settings.type.rawValue)"
             } catch {
-                streamingStatus = "Metadata update failed: \\(error.localizedDescription)"
+                streamingStatus = "Metadata update failed: \(error.localizedDescription)"
                 lastPushedMetadata = nil
             }
         }
