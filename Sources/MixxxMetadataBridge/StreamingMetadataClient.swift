@@ -76,7 +76,10 @@ enum StreamingMetadataClient {
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         switch settings.type {
         case .icecast:
-            components.path = "/admin/stats"
+            components.path = "/admin/listclients"
+            components.queryItems = [
+                URLQueryItem(name: "mount", value: settings.mountOrStreamID.hasPrefix("/") ? settings.mountOrStreamID : "/" + settings.mountOrStreamID)
+            ]
         case .shoutcast:
             components.path = "/admin.cgi"
             components.queryItems = [
