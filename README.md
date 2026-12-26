@@ -52,15 +52,6 @@ Users can select **Check for Updates** inside the app. Sparkle handles checking,
 - A Spotify Developer application and its Client ID.
 - Spotify desktop or another active Spotify playback session.
 
-## Spotify setup
-
-1. Create an application in the Spotify Developer Dashboard.
-2. Add this redirect URI exactly: `mixxxmetadatabridge://spotify-callback`.
-3. Copy the Spotify Client ID into the app's settings.
-4. Sign in and grant only the playback metadata permissions requested by the app.
-
-Do not commit client IDs that belong to private deployments, access tokens, refresh tokens, or client secrets.
-
 ## Local metadata endpoint
 
 The default endpoint is:
