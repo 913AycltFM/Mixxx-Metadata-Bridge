@@ -15,7 +15,7 @@ struct MixxxMetadataBridgeApp: App {
         WindowGroup {
             ContentView(updater: updaterController.updater)
                 .environmentObject(model)
-                .frame(minWidth: 520, minHeight: 460)
+                .frame(minWidth: 560, minHeight: 700)
         }
         .windowResizability(.contentSize)
         .commands {
@@ -88,6 +88,47 @@ struct ContentView: View {
                 }
                 Text("Health check: http://127.0.0.1:8765/health")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Streaming Server Metadata").font(.headline)
+                Toggle("Send track metadata to my streaming server", isOn: $model.streamingEnabled)
+                Picker("Server type", selection: $model.streamingServerType) {
+                    ForEach(StreamingServerType.allCases) { type in
+                        Text(type.rawValue).tag(type)
+                    }
+                }
+                .pickerStyle(.segmented)
+                TextField("Server IP or hostname", text: $model.streamingHost)
+                    .textFieldStyle(.roundedBorder)
+                HStack {
+                    TextField("Port", text: $model.streamingPort)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 100)
+                    TextField(model.streamingServerType == .icecast ? "Mount point (e.g. /stream)" : "Stream ID (e.g. 1)", text: $model.streamingMount)
+                        .textFieldStyle(.roundedBorder)
+                }
+                TextField("Username (Icecast; SHOUTcast uses admin)", text: $model.streamingUsername)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(model.streamingServerType == .shoutcast)
+                SecureField("Server password", text: $model.streamingPassword)
+                    .textFieldStyle(.roundedBorder)
+                Toggle("Use secure HTTPS connection", isOn: $model.streamingUsesTLS)
+                HStack {
+                    Button("Save Server Settings") { model.saveStreamingSettings() }
+                    Button("Test Connection") { model.testStreamingConnection() }
+                        .disabled(!model.streamingEnabled)
+                }
+                Text(model.streamingStatus)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text(model.streamingServerType == .icecast
+                     ? "Icecast uses its /admin/metadata endpoint. Your account must have permission to update this mount."
+                     : "SHOUTcast DNAS 2 uses /admin.cgi. Enter the stream ID; the admin username is fixed to admin. HTTPS is strongly recommended.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
             Divider()
