@@ -18,6 +18,7 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
     static let redirectURI = "mixxxmetadatabridge://spotify-callback"
     @Published var clientID = UserDefaults.standard.string(forKey: "spotify-client-id") ?? ""
     @Published var status = "Not connected"
+    @Published var sourceStatus = "Checking for Spotify Desktop…"
     @Published var isConnecting = false
     @Published var track: SpotifyTrack?
 
@@ -43,7 +44,7 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
     override init() {
         super.init()
         refreshToken = KeychainStore.read("spotify-refresh-token")
-        if refreshToken != nil && !clientID.isEmpty { startPolling() }
+        startPolling()
         do {
             try server.start()
             status = "Local feed ready at http://127.0.0.1:8765/now-playing"
@@ -242,8 +243,25 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
         pollingTask?.cancel()
         pollingTask = Task {
             while !Task.isCancelled {
-                await fetchCurrentTrack()
-                try? await Task.sleep(for: .seconds(10))
+                do {
+                    if let desktop = try SpotifyDesktopMonitor.readCurrentTrack() {
+                        sourceStatus = "Source: Spotify Desktop"
+                        track = desktop.track
+                        server.update(track: desktop.track)
+                        pushMetadataIfNeeded(desktop.track)
+                        status = desktop.playerState == "playing"
+                            ? "Spotify Desktop detected — metadata active"
+                            : "Spotify Desktop paused — current metadata retained"
+                    } else {
+                        sourceStatus = "Source: Spotify Web API fallback"
+                        await fetchCurrentTrack()
+                    }
+                } catch {
+                    sourceStatus = "Source: Spotify Web API fallback"
+                    status = error.localizedDescription
+                    await fetchCurrentTrack()
+                }
+                try? await Task.sleep(for: .seconds(3))
             }
         }
     }
