@@ -36,7 +36,7 @@ Early development — foundation and architecture are being established. Not pro
 ## Spotify setup
 
 1. Create an application in the Spotify Developer Dashboard.
-2. Add the app's registered redirect URI once the OAuth callback implementation is available.
+2. Add this redirect URI exactly: `mixxxmetadatabridge://spotify-callback`.
 3. Copy the Spotify Client ID into the app's settings.
 4. Sign in and grant only the playback metadata permissions requested by the app.
 
