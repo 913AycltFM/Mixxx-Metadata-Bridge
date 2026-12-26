@@ -31,7 +31,8 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
 
     override init() {
         super.init()
-        refreshToken = KeychainStore.read("spotify-refresh-token")\n        if refreshToken != nil && !clientID.isEmpty { startPolling() }
+        refreshToken = KeychainStore.read("spotify-refresh-token")
+        if refreshToken != nil && !clientID.isEmpty { startPolling() }
         do {
             try server.start()
             status = "Local feed ready at http://127.0.0.1:8765/now-playing"
@@ -46,7 +47,8 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
 
     func connectSpotify() {
         let id = clientID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !id.isEmpty else { status = "Enter a Client ID"; return }\n        UserDefaults.standard.set(id, forKey: "spotify-client-id")
+        guard !id.isEmpty else { status = "Enter a Client ID"; return }
+        UserDefaults.standard.set(id, forKey: "spotify-client-id")
 
         let verifier = Self.randomString(length: 64)
         let state = Self.randomString(length: 32)
