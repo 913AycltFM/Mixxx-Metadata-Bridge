@@ -63,7 +63,7 @@ enum StreamingMetadataClient {
     }()
 
     static func update(settings: StreamingServerSettings, password: String, track: SpotifyTrack) async throws {
-        let request = try makeRequest(settings: settings, password: password, track: track, testing: false)
+        let request = try makeRequest(settings: settings, password: password, track: track)
         try await perform(request)
     }
 
@@ -100,8 +100,7 @@ enum StreamingMetadataClient {
     private static func makeRequest(
         settings: StreamingServerSettings,
         password: String,
-        track: SpotifyTrack,
-        testing: Bool
+        track: SpotifyTrack
     ) throws -> URLRequest {
         guard let baseURL = settings.baseURL,
               !settings.mountOrStreamID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
