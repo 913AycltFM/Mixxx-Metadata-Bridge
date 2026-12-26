@@ -21,6 +21,17 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
     @Published var isConnecting = false
     @Published var track: SpotifyTrack?
 
+    @Published var streamingServerType = StreamingServerType(rawValue: UserDefaults.standard.string(forKey: "stream-type") ?? "") ?? .icecast
+    @Published var streamingHost = UserDefaults.standard.string(forKey: "stream-host") ?? ""
+    @Published var streamingPort = UserDefaults.standard.string(forKey: "stream-port") ?? "8000"
+    @Published var streamingMount = UserDefaults.standard.string(forKey: "stream-mount") ?? "/stream"
+    @Published var streamingUsername = UserDefaults.standard.string(forKey: "stream-username") ?? "admin"
+    @Published var streamingUsesTLS = UserDefaults.standard.bool(forKey: "stream-tls")
+    @Published var streamingEnabled = UserDefaults.standard.bool(forKey: "stream-enabled")
+    @Published var streamingPassword = StreamingPasswordStore.read()
+    @Published var streamingStatus = "Server metadata output is disabled"
+
+    private var lastPushedMetadata: String?
     private var authSession: ASWebAuthenticationSession?
     private var accessToken: String?
     private var refreshToken: String?
@@ -38,6 +49,72 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
             status = "Local feed ready at http://127.0.0.1:8765/now-playing"
         } catch {
             status = "Local feed could not start: \(error.localizedDescription)"
+        }
+    }
+
+    private var streamingSettings: StreamingServerSettings {
+        StreamingServerSettings(
+            type: streamingServerType,
+            host: streamingHost,
+            port: streamingPort,
+            mountOrStreamID: streamingMount,
+            username: streamingUsername,
+            usesTLS: streamingUsesTLS,
+            enabled: streamingEnabled
+        )
+    }
+
+    func saveStreamingSettings() {
+        let defaults = UserDefaults.standard
+        defaults.set(streamingServerType.rawValue, forKey: "stream-type")
+        defaults.set(streamingHost.trimmingCharacters(in: .whitespacesAndNewlines), forKey: "stream-host")
+        defaults.set(streamingPort, forKey: "stream-port")
+        defaults.set(streamingMount, forKey: "stream-mount")
+        defaults.set(streamingUsername, forKey: "stream-username")
+        defaults.set(streamingUsesTLS, forKey: "stream-tls")
+        defaults.set(streamingEnabled, forKey: "stream-enabled")
+        guard StreamingPasswordStore.save(streamingPassword) else {
+            streamingStatus = "Could not save the server password to macOS Keychain"
+            return
+        }
+        streamingStatus = streamingEnabled ? "Server settings saved" : "Server metadata output is disabled"
+    }
+
+    func testStreamingConnection() {
+        saveStreamingSettings()
+        guard streamingEnabled else {
+            streamingStatus = "Enable server metadata output before testing"
+            return
+        }
+        streamingStatus = "Testing server connection…"
+        let settings = streamingSettings
+        let password = streamingPassword
+        Task {
+            do {
+                try await StreamingMetadataClient.test(settings: settings, password: password)
+                streamingStatus = "Server connection and authentication test succeeded"
+            } catch {
+                streamingStatus = "Server test failed: \\(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func pushMetadataIfNeeded(_ track: SpotifyTrack) {
+        guard streamingEnabled else { return }
+        let identity = "\\(track.artist)|\\(track.title)"
+        guard identity != lastPushedMetadata else { return }
+        saveStreamingSettings()
+        let settings = streamingSettings
+        let password = streamingPassword
+        lastPushedMetadata = identity
+        Task {
+            do {
+                try await StreamingMetadataClient.update(settings: settings, password: password, track: track)
+                streamingStatus = "Metadata sent to \\(settings.type.rawValue)"
+            } catch {
+                streamingStatus = "Metadata update failed: \\(error.localizedDescription)"
+                lastPushedMetadata = nil
+            }
         }
     }
 
@@ -207,6 +284,7 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
             )
             track = next
             server.update(track: next)
+            pushMetadataIfNeeded(next)
             status = "Connected — metadata feed active"
         } catch {
             status = "Metadata request failed: \(error.localizedDescription)"
