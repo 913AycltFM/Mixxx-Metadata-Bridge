@@ -14,6 +14,8 @@ Early development — foundation and architecture are being established. Not pro
 - Spotify OAuth using Authorization Code with PKCE (no client secret embedded in the app).
 - Read the signed-in user's current Spotify playback metadata.
 - Local read-only JSON endpoint for compatible Mixxx-side scripts and other broadcast tools.
+- Optional metadata-only updates to Icecast and SHOUTcast DNAS 2 servers when Spotify track information changes.
+- Server passwords stored in the macOS Keychain.
 - Built-in **Check for Updates** button powered by Sparkle, plus a matching application-menu command.
 - Background update checks and update installation through Sparkle when signed releases are published.
 
@@ -61,6 +63,19 @@ It returns JSON and binds only to loopback:
 
 - `GET /now-playing` — current track fields (`title`, `artist`, `album`, `spotifyURL`, `artworkURL`), or `{ "playing": false }` when nothing is playing.
 - `GET /health` — `{ "ok": true }`.
+
+## Streaming server metadata output
+
+The optional **Streaming Server Metadata** section can send the current Spotify track title and artist to a configured server. It sends metadata only; it does not connect to an audio source, transmit audio, or change Mixxx's encoding.
+
+Supported protocols:
+
+- **Icecast:** sends an authenticated request to `/admin/metadata` with the configured mount point and `artist - title`. The Icecast account must have permission to update metadata for that mount.
+- **SHOUTcast DNAS 2:** sends an update to `/admin.cgi` using the configured stream ID and DNAS admin password. The DNAS administration username is `admin`.
+
+Enter the server hostname, port, mount point or stream ID, and credentials in the app. Use HTTPS whenever the server supports it. SHOUTcast DNAS 2's documented admin update interface accepts the admin password as a request parameter, so HTTPS is especially important; avoid using this feature over an untrusted network without TLS. The **Test Connection** button checks the server's admin endpoint and credentials without changing the current song. Metadata is sent only when the track identity changes. When Spotify stops or no track is available, the app leaves the server's last title unchanged.
+
+Server settings are stored in macOS preferences and the password is stored in the macOS Keychain. The app does not log the password.
 
 ## Privacy and safety
 
