@@ -5,11 +5,12 @@ import CryptoKit
 import Foundation
 import Security
 
-struct SpotifyTrack: Equatable {
+struct SpotifyTrack: Equatable, Codable {
     let title: String
     let artist: String
     let album: String
     let spotifyURL: URL?
+    let artworkURL: URL?
 }
 
 @MainActor
@@ -22,7 +23,22 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
 
     private var authSession: ASWebAuthenticationSession?
     private var accessToken: String?
-    private var refreshTask: Task<Void, Never>?\n    private var expectedState: String?
+    private var refreshToken: String?
+    private var tokenExpiry = Date.distantPast
+    private var pollingTask: Task<Void, Never>?
+    private var expectedState: String?
+    private let server = BridgeHTTPServer()
+
+    override init() {
+        super.init()
+        refreshToken = KeychainStore.read("spotify-refresh-token")
+        do {
+            try server.start()
+            status = "Local feed ready at http://127.0.0.1:8765/now-playing"
+        } catch {
+            status = "Local feed could not start: \(error.localizedDescription)"
+        }
+    }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         NSApp.keyWindow ?? ASPresentationAnchor()
@@ -33,12 +49,14 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
         guard !id.isEmpty else { status = "Enter a Client ID"; return }
 
         let verifier = Self.randomString(length: 64)
-        let state = Self.randomString(length: 32)\n        expectedState = state\n        let challenge = Data(SHA256.hash(data: Data(verifier.utf8)))
-            .base64URLEncodedString()
+        let state = Self.randomString(length: 32)
+        expectedState = state
+        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64URLEncodedString()
         var components = URLComponents(string: "https://accounts.spotify.com/authorize")!
         components.queryItems = [
             .init(name: "client_id", value: id),
-            .init(name: "response_type", value: "code"),\n            .init(name: "state", value: state),
+            .init(name: "response_type", value: "code"),
+            .init(name: "state", value: state),
             .init(name: "redirect_uri", value: Self.redirectURI),
             .init(name: "code_challenge_method", value: "S256"),
             .init(name: "code_challenge", value: challenge),
@@ -57,8 +75,18 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
                     return
                 }
                 guard let callbackURL,
-                      let code = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?
-                        .queryItems?.first(where: { $0.name == "code" })?.value else {
+                      let items = URLComponents(url: callbackURL, resolvingAgainstBaseURL: false)?.queryItems,
+                      let returnedState = items.first(where: { $0.name == "state" })?.value,
+                      returnedState == self.expectedState else {
+                    self.status = "Spotify sign-in state check failed"
+                    return
+                }
+                self.expectedState = nil
+                if let authError = items.first(where: { $0.name == "error" })?.value {
+                    self.status = "Spotify authorization failed: \(authError)"
+                    return
+                }
+                guard let code = items.first(where: { $0.name == "code" })?.value else {
                     self.status = "Spotify did not return an authorization code"
                     return
                 }
@@ -86,19 +114,54 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
         ]
         request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
         do {
-            let (data, _) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try validate(response)
             let token = try JSONDecoder().decode(TokenResponse.self, from: data)
-            accessToken = token.access_token
-            status = "Connected to Spotify"
+            save(token)
+            status = "Spotify connected"
             startPolling()
         } catch {
             status = "Token exchange failed: \(error.localizedDescription)"
         }
     }
 
+    private func save(_ token: TokenResponse) {
+        accessToken = token.access_token
+        if let refresh = token.refresh_token {
+            refreshToken = refresh
+            _ = KeychainStore.save(refresh, for: "spotify-refresh-token")
+        }
+        tokenExpiry = Date().addingTimeInterval(TimeInterval(token.expires_in ?? 3600))
+    }
+
+    private func ensureValidToken() async -> Bool {
+        if let accessToken, Date() < tokenExpiry.addingTimeInterval(-60) { return true }
+        guard let refreshToken,
+              let url = URL(string: "https://accounts.spotify.com/api/token") else { return false }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        var form = URLComponents()
+        form.queryItems = [
+            .init(name: "client_id", value: clientID),
+            .init(name: "grant_type", value: "refresh_token"),
+            .init(name: "refresh_token", value: refreshToken)
+        ]
+        request.httpBody = form.percentEncodedQuery?.data(using: .utf8)
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            try validate(response)
+            save(try JSONDecoder().decode(TokenResponse.self, from: data))
+            return accessToken != nil
+        } catch {
+            status = "Spotify token refresh failed — reconnect: \(error.localizedDescription)"
+            return false
+        }
+    }
+
     private func startPolling() {
-        refreshTask?.cancel()
-        refreshTask = Task {
+        pollingTask?.cancel()
+        pollingTask = Task {
             while !Task.isCancelled {
                 await fetchCurrentTrack()
                 try? await Task.sleep(for: .seconds(10))
@@ -107,27 +170,51 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
     }
 
     private func fetchCurrentTrack() async {
-        guard let accessToken,
+        guard await ensureValidToken(),
+              let accessToken,
               let url = URL(string: "https://api.spotify.com/v1/me/player/currently-playing") else { return }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse else { return }
-            if http.statusCode == 204 { track = nil; status = "Connected — nothing playing"; return }
-            if http.statusCode == 401 { status = "Spotify session expired — reconnect"; refreshTask?.cancel(); return }
-            guard http.statusCode == 200 else { status = "Spotify API returned HTTP \(http.statusCode)"; return }
+            if http.statusCode == 204 {
+                track = nil
+                server.update(track: nil)
+                status = "Spotify connected — nothing playing"
+                return
+            }
+            if http.statusCode == 401 {
+                self.accessToken = nil
+                status = "Spotify authorization expired — reconnect"
+                return
+            }
+            try validate(response)
             let payload = try JSONDecoder().decode(CurrentPlayback.self, from: data)
-            guard let item = payload.item else { track = nil; return }
-            track = SpotifyTrack(
+            guard let item = payload.item else {
+                track = nil
+                server.update(track: nil)
+                return
+            }
+            let next = SpotifyTrack(
                 title: item.name,
                 artist: item.artists.map(\.name).joined(separator: ", "),
                 album: item.album.name,
-                spotifyURL: item.external_urls?["spotify"].flatMap(URL.init(string:))
+                spotifyURL: item.external_urls?["spotify"].flatMap(URL.init(string:)),
+                artworkURL: item.album.images?.first?.url.flatMap(URL.init(string:))
             )
-            status = "Connected — checking every 10 seconds"
+            track = next
+            server.update(track: next)
+            status = "Connected — metadata feed active"
         } catch {
             status = "Metadata request failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func validate(_ response: URLResponse) throws {
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            let code = (response as? HTTPURLResponse)?.statusCode ?? -1
+            throw BridgeError.httpStatus(code)
         }
     }
 
@@ -137,8 +224,19 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
     }
 }
 
+private enum BridgeError: LocalizedError {
+    case httpStatus(Int)
+    var errorDescription: String? {
+        switch self {
+        case .httpStatus(let code): return "HTTP status \(code)"
+        }
+    }
+}
+
 private struct TokenResponse: Decodable {
     let access_token: String
+    let refresh_token: String?
+    let expires_in: Int?
 }
 
 private struct CurrentPlayback: Decodable {
@@ -150,7 +248,41 @@ private struct CurrentPlayback: Decodable {
         let external_urls: [String: String]?
     }
     struct Artist: Decodable { let name: String }
-    struct Album: Decodable { let name: String }
+    struct Album: Decodable {
+        let name: String
+        let images: [Image]?
+    }
+    struct Image: Decodable { let url: String }
+}
+
+private enum KeychainStore {
+    static func save(_ value: String, for account: String) -> Bool {
+        let data = Data(value.utf8)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.913aycltfm.MixxxMetadataBridge",
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        var insert = query
+        insert[kSecValueData as String] = data
+        insert[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(insert as CFDictionary, nil) == errSecSuccess
+    }
+
+    static func read(_ account: String) -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.913aycltfm.MixxxMetadataBridge",
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
 }
 
 private extension Data {
