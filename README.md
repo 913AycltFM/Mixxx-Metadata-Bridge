@@ -19,6 +19,12 @@ Early development — foundation and architecture are being established. Not pro
 - Built-in **Check for Updates** button powered by Sparkle, plus a matching application-menu command.
 - Background update checks and update installation through Sparkle when signed releases are published.
 
+## Download and install on macOS
+
+The macOS build workflow creates **`Mixxx-Metadata-Bridge.dmg`**. Open the disk image and drag **Mixxx Metadata Bridge.app** onto the **Applications** shortcut in the window. Then launch it from Applications.
+
+The DMG is uploaded as a GitHub Actions artifact after a successful build. A public, permanent download will be attached to a GitHub Release when release publishing and macOS signing/notarization are configured.
+
 ## Automatic updates
 
 The app includes the Sparkle updater and checks this HTTPS appcast:
