@@ -22,7 +22,7 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
 
     private var authSession: ASWebAuthenticationSession?
     private var accessToken: String?
-    private var refreshTask: Task<Void, Never>?
+    private var refreshTask: Task<Void, Never>?\n    private var expectedState: String?
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         NSApp.keyWindow ?? ASPresentationAnchor()
@@ -33,12 +33,12 @@ final class BridgeModel: NSObject, ObservableObject, ASWebAuthenticationPresenta
         guard !id.isEmpty else { status = "Enter a Client ID"; return }
 
         let verifier = Self.randomString(length: 64)
-        let challenge = Data(SHA256.hash(data: Data(verifier.utf8)))
+        let state = Self.randomString(length: 32)\n        expectedState = state\n        let challenge = Data(SHA256.hash(data: Data(verifier.utf8)))
             .base64URLEncodedString()
         var components = URLComponents(string: "https://accounts.spotify.com/authorize")!
         components.queryItems = [
             .init(name: "client_id", value: id),
-            .init(name: "response_type", value: "code"),
+            .init(name: "response_type", value: "code"),\n            .init(name: "state", value: state),
             .init(name: "redirect_uri", value: Self.redirectURI),
             .init(name: "code_challenge_method", value: "S256"),
             .init(name: "code_challenge", value: challenge),
