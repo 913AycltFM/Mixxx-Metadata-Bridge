@@ -48,7 +48,12 @@ The default endpoint is intended to be:
 
 `http://127.0.0.1:8765/now-playing`
 
-It returns JSON and binds only to loopback. The current endpoints are:\n\n- `GET /now-playing` — current track fields (`title`, `artist`, `album`, `spotifyURL`, `artworkURL`), or `{ "playing": false }` when nothing is playing.\n- `GET /health` — `{ "ok": true }`.\n\nThe initial implementation uses port `8765` and does not expose the service to the local network.
+It returns JSON and binds only to loopback. The current endpoints are:
+
+- `GET /now-playing` — current track fields (`title`, `artist`, `album`, `spotifyURL`, `artworkURL`), or `{ "playing": false }` when nothing is playing.
+- `GET /health` — `{ "ok": true }`.
+
+The initial implementation uses port `8765` and does not expose the service to the local network.
 
 ## Privacy and safety
 
