@@ -9,7 +9,13 @@ final class BridgeHTTPServer {
 
     func start() throws {
         guard listener == nil else { return }
-        let server = try NWListener(using: .tcp, on: 8765)
+        let port = NWEndpoint.Port(rawValue: 8765)!
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(
+            host: .ipv4(IPv4Address("127.0.0.1")!),
+            port: port
+        )
+        let server = try NWListener(using: parameters)
         server.newConnectionHandler = { [weak self] connection in
             self?.handle(connection)
         }
@@ -29,10 +35,15 @@ final class BridgeHTTPServer {
             guard let self else { connection.cancel(); return }
             let requestText = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             let firstLine = requestText.components(separatedBy: "\r\n").first ?? ""
-            let path = firstLine.split(separator: " ").dropFirst().first.map(String.init) ?? "/"
+            let requestParts = firstLine.split(separator: " ")
+            let method = requestParts.first.map(String.init) ?? ""
+            let path = requestParts.dropFirst().first.map(String.init) ?? "/"
             let body: Data
             let status: String
-            if path == "/health" {
+            if method != "GET" {
+                body = Data("{\"error\":\"method not allowed\"}".utf8)
+                status = "405 Method Not Allowed"
+            } else if path == "/health" {
                 body = Data("{\"ok\":true}".utf8)
                 status = "200 OK"
             } else if path == "/now-playing" {
